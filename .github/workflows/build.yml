@@ -20,6 +20,9 @@ jobs:
         with:
           channel: 'stable'
 
+      - name: Create Android Platform Files
+        run: flutter create . --platforms=android
+
       - name: Download Arabic Font
         run: |
           mkdir -p assets/fonts
