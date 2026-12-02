@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:share_plus/share_plus.dart';
@@ -967,69 +969,79 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return 'التقرير العام الشامل';
   }
 
-  String _buildArabicHtml(List<Batch> list) {
-    final rows = list.map((b) => '''
-      <tr>
-        <td>${b.date}</td>
-        <td>${b.name}</td>
-        <td>${b.initialCount}</td>
-        <td>${b.remainingCount}</td>
-        <td>${b.soldCount}</td>
-        <td>${b.actualUnitPurchase.toStringAsFixed(0)}</td>
-        <td>${b.feedCostPerHead.toStringAsFixed(1)}</td>
-        <td>${b.costPerHead.toStringAsFixed(1)}</td>
-        <td>${b.salesTotal.toStringAsFixed(0)}</td>
-        <td>${b.netProfit.toStringAsFixed(0)}</td>
-      </tr>
-    ''').join('');
-
-    return '''
-    <!DOCTYPE html>
-    <html dir="rtl" lang="ar">
-    <head>
-      <meta charset="UTF-8">
-      <style>
-        body { font-family: sans-serif; direction: rtl; text-align: right; padding: 16px; }
-        h2 { text-align: center; color: #00695C; margin-bottom: 4px; }
-        h4 { text-align: center; color: #333; margin-top: 0; margin-bottom: 18px; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th { background-color: #00796B; color: white; padding: 8px 4px; border: 1px solid #004D40; text-align: center; }
-        td { padding: 7px 4px; border: 1px solid #ccc; text-align: center; }
-        tr:nth-child(even) { background-color: #f9f9f9; }
-      </style>
-    </head>
-    <body>
-      <h2>مشروع تسمين أبو عمر</h2>
-      <h4>$reportTitle</h4>
-      <table>
-        <thead>
-          <tr>
-            <th>التاريخ</th>
-            <th>النوع</th>
-            <th>العدد</th>
-            <th>المتبقي</th>
-            <th>المباع</th>
-            <th>سعر الشراء</th>
-            <th>أكل الراس</th>
-            <th>تكلفة الراس</th>
-            <th>المبيعات</th>
-            <th>الربح</th>
-          </tr>
-        </thead>
-        <tbody>
-          $rows
-        </tbody>
-      </table>
-    </body>
-    </html>
-    ''';
-  }
-
   Future<Uint8List> _generatePdfBytes(List<Batch> list) async {
-    return await Printing.convertHtml(
-      format: PdfPageFormat.a4,
-      html: _buildArabicHtml(list),
+    final regularData = await rootBundle.load('assets/fonts/Tajawal-Regular.ttf');
+    final boldData = await rootBundle.load('assets/fonts/Tajawal-Bold.ttf');
+    final font = pw.Font.ttf(regularData);
+    final boldFont = pw.Font.ttf(boldData);
+
+    final pdf = pw.Document();
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        textDirection: pw.TextDirection.rtl,
+        theme: pw.ThemeData.withFont(base: font, bold: boldFont),
+        build: (pw.Context context) {
+          return [
+            pw.Center(
+              child: pw.Text(
+                'مشروع تسمين أبو عمر',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.teal800,
+                ),
+              ),
+            ),
+            pw.SizedBox(height: 6),
+            pw.Center(
+              child: pw.Text(
+                reportTitle,
+                style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
+              ),
+            ),
+            pw.SizedBox(height: 16),
+            pw.TableHelper.fromTextArray(
+              headers: [
+                'الربح',
+                'المبيعات',
+                'تكلفة الراس',
+                'أكل الراس',
+                'سعر الشراء',
+                'المباع',
+                'المتبقي',
+                'العدد',
+                'النوع',
+                'التاريخ',
+              ],
+              data: list.map((b) => [
+                b.netProfit.toStringAsFixed(0),
+                b.salesTotal.toStringAsFixed(0),
+                b.costPerHead.toStringAsFixed(1),
+                b.feedCostPerHead.toStringAsFixed(1),
+                b.actualUnitPurchase.toStringAsFixed(0),
+                '${b.soldCount}',
+                '${b.remainingCount}',
+                '${b.initialCount}',
+                b.name,
+                b.date,
+              ]).toList(),
+              headerStyle: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+                fontSize: 9,
+              ),
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.teal700),
+              cellStyle: const pw.TextStyle(fontSize: 9),
+              cellAlignment: pw.Alignment.center,
+            ),
+          ];
+        },
+      ),
     );
+
+    return pdf.save();
   }
 
   Future<void> _printReport() async {
