@@ -1,7 +1,7 @@
 name: tasmeen_app
-description: تطبيق إدارة شراء وتسمين الحلال الخاص بأبو عمر
+description: تطبيق إدارة مشاريع التسمين - أبو عمر
 publish_to: 'none'
-version: 1.3.0+4
+version: 1.3.0+5
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -9,12 +9,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  shared_preferences: ^2.2.2
+  shared_preferences: ^2.2.3
   pdf: ^3.11.1
-  printing: ^5.13.3
-  excel: ^4.0.3
+  printing: ^5.13.2
+  excel: ^4.0.6
   share_plus: ^10.0.2
-  path_provider: ^2.1.2
+  path_provider: ^2.1.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/
