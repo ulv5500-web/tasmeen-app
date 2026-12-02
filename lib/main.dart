@@ -970,76 +970,64 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<Uint8List> _generatePdfBytes(List<Batch> list) async {
     final pdf = pw.Document();
-
-    int totalInit = list.fold(0, (s, b) => s + b.initialCount);
-    int totalRem = list.fold(0, (s, b) => s + b.remainingCount);
-    int totalSold = list.fold(0, (s, b) => s + b.soldCount);
-    int totalDead = list.fold(0, (s, b) => s + b.deadCount);
-    double totalPurch = list.fold(0, (s, b) => s + b.purchaseTotal);
-    double totalBarley = list.fold(0, (s, b) => s + b.barleyCost);
-    double totalAlfalfa = list.fold(0, (s, b) => s + b.alfalfaCost);
-    double totalRhodes = list.fold(0, (s, b) => s + b.rhodesCost);
-    double totalMed = list.fold(0, (s, b) => s + b.medCost);
-    double totalOther = list.fold(0, (s, b) => s + b.otherCost);
-    double totalExp = list.fold(0, (s, b) => s + b.totalExpenses);
-    double totalSales = list.fold(0, (s, b) => s + b.salesTotal);
-    double totalProfit = list.fold(0, (s, b) => s + b.netProfit);
+    final font = await PdfGoogleFonts.tajawalRegular();
+    final boldFont = await PdfGoogleFonts.tajawalBold();
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        textDirection: pw.TextDirection.rtl,
+        theme: pw.ThemeData.withFont(base: font, bold: boldFont),
         build: (pw.Context context) {
           return [
             pw.Center(
-              child: pw.Text('Tasmeen Abu Omar - Report',
-                  style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+              child: pw.Text(
+                'مشروع تسمين أبو عمر',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.teal800,
+                ),
+              ),
             ),
             pw.SizedBox(height: 6),
             pw.Center(
               child: pw.Text(
-                periodType == 'شهري'
-                    ? 'Monthly Report ($selectedMonth/$selectedYear)'
-                    : periodType == 'سنوي'
-                        ? 'Annual Report ($selectedYear)'
-                        : 'Full Summary Report',
-                style: const pw.TextStyle(fontSize: 14),
+                reportTitle,
+                style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
               ),
             ),
-            pw.SizedBox(height: 12),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey700),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('Heads -> Bought: $totalInit | Remaining: $totalRem | Sold: $totalSold | Dead: $totalDead'),
-                  pw.Text('Purchase: ${totalPurch.toStringAsFixed(0)} SAR | Barley: ${totalBarley.toStringAsFixed(0)} SAR | Alfalfa: ${totalAlfalfa.toStringAsFixed(0)} SAR'),
-                  pw.Text('Rhodes: ${totalRhodes.toStringAsFixed(0)} SAR | Medicine: ${totalMed.toStringAsFixed(0)} SAR | Other: ${totalOther.toStringAsFixed(0)} SAR'),
-                  pw.Divider(),
-                  pw.Text(
-                    'Total Expenses: ${totalExp.toStringAsFixed(0)} SAR | Total Sales: ${totalSales.toStringAsFixed(0)} SAR | Net Profit: ${totalProfit.toStringAsFixed(0)} SAR',
-                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 15),
+            pw.SizedBox(height: 16),
             pw.TableHelper.fromTextArray(
-              headers: ['Date', 'Count', 'Rem', 'Sold', 'Unit Buy', 'Feed/Head', 'Total/Head', 'Sales', 'Profit'],
+              headers: [
+                'الربح',
+                'المبيعات',
+                'تكلفة الراس',
+                'أكل الراس',
+                'سعر الشراء',
+                'المباع',
+                'المتبقي',
+                'العدد',
+                'النوع',
+                'التاريخ',
+              ],
               data: list.map((b) => [
-                b.date,
-                '${b.initialCount}',
-                '${b.remainingCount}',
-                '${b.soldCount}',
-                b.actualUnitPurchase.toStringAsFixed(0),
-                b.feedCostPerHead.toStringAsFixed(1),
-                b.costPerHead.toStringAsFixed(1),
-                b.salesTotal.toStringAsFixed(0),
                 b.netProfit.toStringAsFixed(0),
+                b.salesTotal.toStringAsFixed(0),
+                b.costPerHead.toStringAsFixed(1),
+                b.feedCostPerHead.toStringAsFixed(1),
+                b.actualUnitPurchase.toStringAsFixed(0),
+                '${b.soldCount}',
+                '${b.remainingCount}',
+                '${b.initialCount}',
+                b.name,
+                b.date,
               ]).toList(),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 9),
+              headerStyle: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+                fontSize: 9,
+              ),
               headerDecoration: const pw.BoxDecoration(color: PdfColors.teal700),
               cellStyle: const pw.TextStyle(fontSize: 9),
               cellAlignment: pw.Alignment.center,
@@ -1056,7 +1044,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() => isGenerating = true);
     try {
       final bytes = await _generatePdfBytes(filteredBatches);
-      await Printing.layoutPdf(name: 'Tasmeen_Report', onLayout: (_) async => bytes);
+      await Printing.layoutPdf(name: reportTitle, onLayout: (_) async => bytes);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
@@ -1071,7 +1059,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     try {
       final bytes = await _generatePdfBytes(filteredBatches);
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/Tasmeen_Report.pdf');
+      final file = File('${dir.path}/تقرير_تسمين_ابو_عمر.pdf');
       await file.writeAsBytes(bytes);
       await Share.shareXFiles([XFile(file.path)], text: reportTitle);
     } catch (e) {
