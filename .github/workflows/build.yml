@@ -10,17 +10,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter create . --platforms=android --project-name tasmeen_app
-      - run: flutter pub get
-      - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+
+      - name: Download Arabic Font
+        run: |
+          mkdir -p assets/fonts
+          curl -L -o assets/fonts/Tajawal-Regular.ttf "https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Regular.ttf"
+          curl -L -o assets/fonts/Tajawal-Bold.ttf "https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf"
+
+      - name: Build APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: tasmeen-abu-omar-apk
           path: build/app/outputs/flutter-apk/app-release.apk
